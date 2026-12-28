@@ -1,0 +1,182 @@
+---
+# this playbook sets up the bastion server
+- name: setup bastion
+  hosts: bastion
+  become: true
+  tasks:
+
+    # make a user called devops
+    - name: create devops user
+      user:
+        name: devops
+        shell: /bin/bash
+        groups: sudo
+        append: yes
+
+    # let devops use sudo without password
+    - name: give devops passwordless sudo
+      copy:
+        dest: /etc/sudoers.d/devops
+        content: "devops ALL=(ALL) NOPASSWD:ALL\n"
+        mode: '0440'
+
+    # turn off root login and password login over ssh
+    - name: disable root login
+      lineinfile:
+        path: /etc/ssh/sshd_config
+        regexp: '^#?PermitRootLogin'
+        line: 'PermitRootLogin no'
+      notify: restart ssh
+
+    - name: disable password auth
+      lineinfile:
+        path: /etc/ssh/sshd_config
+        regexp: '^#?PasswordAuthentication'
+        line: 'PasswordAuthentication no'
+      notify: restart ssh
+
+    # install firewall and fail2ban
+    - name: install ufw and fail2ban
+      apt:
+        name:
+          - ufw
+          - fail2ban
+        update_cache: yes
+
+    - name: allow ssh in firewall
+      ufw:
+        rule: allow
+        port: "22"
+
+    - name: allow http in firewall
+      ufw:
+        rule: allow
+        port: "80"
+
+    - name: turn on firewall
+      ufw:
+        state: enabled
+        policy: deny
+
+    - name: start fail2ban
+      service:
+        name: fail2ban
+        state: started
+        enabled: yes
+
+    # install docker
+    - name: install docker stuff
+      apt:
+        name:
+          - docker.io
+          - docker-compose-v2
+        update_cache: yes
+
+    - name: start docker
+      service:
+        name: docker
+        state: started
+        enabled: yes
+
+  handlers:
+    - name: restart ssh
+      service:
+        name: ssh
+        state: restarted
+
+# this playbook sets up the app server
+- name: setup app
+  hosts: app
+  become: true
+  tasks:
+
+    - name: create devops user
+      user:
+        name: devops
+        shell: /bin/bash
+        groups: sudo
+        append: yes
+
+    - name: give devops passwordless sudo
+      copy:
+        dest: /etc/sudoers.d/devops
+        content: "devops ALL=(ALL) NOPASSWD:ALL\n"
+        mode: '0440'
+
+    - name: disable root login
+      lineinfile:
+        path: /etc/ssh/sshd_config
+        regexp: '^#?PermitRootLogin'
+        line: 'PermitRootLogin no'
+      notify: restart ssh
+
+    - name: disable password auth
+      lineinfile:
+        path: /etc/ssh/sshd_config
+        regexp: '^#?PasswordAuthentication'
+        line: 'PasswordAuthentication no'
+      notify: restart ssh
+
+    - name: install ufw and fail2ban
+      apt:
+        name:
+          - ufw
+          - fail2ban
+        update_cache: yes
+
+    - name: allow ssh in firewall
+      ufw:
+        rule: allow
+        port: "22"
+
+    - name: allow http in firewall
+      ufw:
+        rule: allow
+        port: "80"
+
+    - name: turn on firewall
+      ufw:
+        state: enabled
+        policy: deny
+
+    - name: start fail2ban
+      service:
+        name: fail2ban
+        state: started
+        enabled: yes
+
+    - name: install docker stuff
+      apt:
+        name:
+          - docker.io
+          - docker-compose-v2
+        update_cache: yes
+
+    - name: start docker
+      service:
+        name: docker
+        state: started
+        enabled: yes
+
+    # install and run nginx
+    - name: install nginx
+      apt:
+        name: nginx
+        update_cache: yes
+
+    - name: put a hello page
+      copy:
+        dest: /var/www/html/index.html
+        content: "<h1>Hello from DevOps Lab</h1>"
+
+    - name: start nginx
+      service:
+        name: nginx
+        state: started
+        enabled: yes
+
+  handlers:
+    - name: restart ssh
+      service:
+        name: ssh
+        state: restarted
